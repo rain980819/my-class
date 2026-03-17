@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 학부모 수업 공개 - 나의 보석 찾기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase Setup
+        const firebaseConfig = JSON.parse(window.__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const appId = typeof window.__app_id !== 'undefined' ? window.__app_id : 'gem-world-cup-2026';
+
+        window.db = db;
+        window.appId = appId;
+        window.auth = auth;
+
+        window.firestore = { doc, setDoc, getDoc, onSnapshot, updateDoc, increment };
+
+        const initAuth = async () => {
+            try {
+                if (typeof window.__initial_auth_token !== 'undefined' && window.__initial_auth_token) {
+                    await signInWithCustomToken(auth, window.__initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) { console.error("Auth failed", error); }
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            window.user = user;
+            if (user && window.currentPage === 2) {
+                window.startRealtimeSync();
+            }
+        });
+
+        initAuth();
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Gothic:wght@400;700&display=swap');
+        :root { --primary: #4f46e5; }
+        body { font-family: 'Nanum Gothic', sans-serif; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); -webkit-tap-highlight-color: transparent; overflow: hidden; }
+        .font-jua { font-family: 'Jua', sans-serif; }
+        .page { display: none; opacity: 0; transform: translateY(10px); transition: all 0.4s ease-out; height: 100%; width: 100%; overflow-y: auto; }
+        .page.active { display: flex; opacity: 1; transform: translateY(0); }
+        .card-hover { transition: all 0.2s ease; cursor: pointer; }
+        .card-hover:active { transform: scale(0.96); }
+        .reveal-box { cursor: pointer; position: relative; transition: all 0.3s ease; user-select: none; }
+        .reveal-box.hidden-content { background-color: #f1f5f9; color: transparent !important; border: 2px dashed #cbd5e1; }
+        .reveal-box.hidden-content::after { content: "터치하여 공개"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #94a3b8; font-size: 0.9rem; white-space: nowrap; }
+        .bar-grow { transition: width 1s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .gem-shine { animation: shine 2s infinite; }
+        @keyframes shine { 0%, 100% { filter: brightness(1); transform: scale(1); } 50% { filter: brightness(1.3); transform: scale(1.05); } }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 md:p-6">
+
+    <div class="w-full max-w-5xl bg-white rounded-[2rem] shadow-2xl overflow-hidden flex flex-col relative h-[90vh] md:h-[800px] border border-white/50">
+        
+        <!-- Header Bar -->
+        <div class="bg-indigo-700 p-4 text-white flex justify-between items-center px-6 shadow-md z-10">
+            <div class="flex items-center gap-3">
+                <span class="bg-white/20 p-1.5 rounded-lg text-lg">💎</span>
+                <span class="text-sm md:text-lg font-bold tracking-tight">2026 학부모 수업 공개</span>
+            </div>
+            <span id="current-title" class="text-xs md:text-sm font-medium opacity-80 bg-black/10 px-3 py-1 rounded-full italic">환영합니다</span>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 relative overflow-hidden bg-white">
+            
+            <!-- Page 1: Welcome -->
+            <div id="page1" class="page active flex-col items-center justify-center p-8 text-center space-y-8">
+                <div class="space-y-4">
+                    <h1 class="text-4xl md:text-6xl font-jua text-indigo-900 leading-tight">학부모 수업 공개에 오신 것을<br>진심으로 환영합니다</h1>
+                    <div class="h-1.5 w-24 bg-indigo-500 mx-auto rounded-full"></div>
+                </div>
+                <p class="text-xl md:text-2xl text-slate-600 font-jua">오늘 우리 아이들과 함께 내면의 보석을 찾아볼까요?</p>
+                <div class="p-6 bg-indigo-50 rounded-[2rem] border-2 border-indigo-100 shadow-inner max-w-lg mx-auto">
+                    <p class="text-indigo-800 font-medium italic">✨ '장점'은 우리를 빛나게 하는 소중한 보석입니다.</p>
+                </div>
+            </div>
+
+            <!-- Page 2: 장점 보석 월드컵 -->
+            <div id="page2" class="page flex-col items-center p-6 space-y-6">
+                <div class="text-center space-y-2">
+                    <h2 class="text-3xl md:text-5xl font-jua text-rose-600 mb-1 drop-shadow-sm">💎 우리 반 장점 보석 월드컵</h2>
+                    <p id="game-subtitle" class="text-base md:text-xl text-slate-500 font-medium">나의 모습과 더 닮은 보석을 골라주세요!</p>
+                </div>
+                <div id="progress-container" class="w-full max-w-xl bg-slate-100 h-3 rounded-full overflow-hidden shadow-inner">
+                    <div id="progress" class="bg-rose-500 h-full transition-all duration-500 shadow-md" style="width: 0%;"></div>
+                </div>
+                
+                <div id="question-screen" class="w-full grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 max-w-4xl px-2">
+                    <div onclick="submitVote('A')" class="card-hover bg-rose-50 border-4 border-rose-200 p-6 md:p-10 rounded-[2.5rem] flex flex-col items-center justify-center space-y-4 shadow-lg hover:border-rose-400 hover:bg-rose-100/50">
+                        <span class="bg-rose-500 text-white px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase shadow-sm">OPTION A</span>
+                        <div id="option-a-title" class="text-3xl md:text-4xl lg:text-5xl font-jua text-rose-700 text-center leading-tight"></div>
+                    </div>
+                    <div onclick="submitVote('B')" class="card-hover bg-blue-50 border-4 border-blue-200 p-6 md:p-10 rounded-[2.5rem] flex flex-col items-center justify-center space-y-4 shadow-lg hover:border-blue-400 hover:bg-blue-100/50">
+                        <span class="bg-blue-500 text-white px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase shadow-sm">OPTION B</span>
+                        <div id="option-b-title" class="text-3xl md:text-4xl lg:text-5xl font-jua text-blue-700 text-center leading-tight"></div>
+                    </div>
+                </div>
+
+                <div id="live-result-screen" class="hidden w-full flex-col items-center space-y-6 max-w-3xl">
+                    <div class="w-full space-y-8 bg-white p-6 md:p-10 rounded-[2.5rem] border-2 shadow-xl">
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-end"><span id="label-a" class="text-2xl font-jua text-rose-600"></span><span id="percent-a" class="text-3xl font-bold text-rose-500">0%</span></div>
+                            <div class="w-full h-12 bg-rose-50 rounded-2xl overflow-hidden border border-rose-100"><div id="bar-a" class="bar-grow h-full bg-rose-500 flex items-center justify-end px-6 text-white text-lg font-bold" style="width: 0%"></div></div>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-end"><span id="label-b" class="text-2xl font-jua text-blue-600"></span><span id="percent-b" class="text-3xl font-bold text-blue-500">0%</span></div>
+                            <div class="w-full h-12 bg-blue-50 rounded-2xl overflow-hidden border border-blue-100"><div id="bar-b" class="bar-grow h-full bg-blue-500 flex items-center justify-end px-6 text-white text-lg font-bold" style="width: 0%"></div></div>
+                        </div>
+                    </div>
+                    <button onclick="nextRound()" class="px-10 py-4 bg-indigo-600 text-white text-xl md:text-2xl font-jua rounded-[2rem] shadow-2xl hover:bg-indigo-700">다음 질문 확인하기 ✨</button>
+                </div>
+
+                <div id="final-summary-screen" class="hidden w-full flex-col items-center space-y-4 text-center">
+                    <div id="gem-icon" class="text-8xl gem-shine py-2">💎</div>
+                    <h3 id="gem-name" class="text-4xl md:text-6xl font-jua text-indigo-900">나의 보석</h3>
+                    <p id="gem-desc" class="text-lg md:text-xl text-slate-600 max-w-xl mx-auto leading-relaxed px-4"></p>
+                    <div id="my-selections" class="flex flex-wrap justify-center gap-2 mt-4"></div>
+                    <button onclick="resetBalanceGame()" class="text-sm text-slate-400 underline mt-4">다시 시작하기</button>
+                </div>
+            </div>
+
+            <!-- Page 3: Study Problem -->
+            <div id="page3" class="page flex-col items-center justify-center p-8 space-y-10">
+                <div class="bg-amber-400 text-white px-10 py-3 rounded-2xl text-2xl md:text-3xl font-bold shadow-lg transform -rotate-1">오늘의 공부할 문제</div>
+                <div class="border-y-2 border-indigo-100 py-12 px-4 text-center w-full max-w-3xl">
+                    <div class="text-3xl md:text-5xl font-jua text-indigo-900 leading-[1.6] flex flex-col items-center space-y-6">
+                        <div class="flex flex-wrap justify-center items-center gap-4">나의 <span onclick="reveal(this)" class="reveal-box hidden-content inline-block px-8 py-2 bg-rose-50 text-rose-600 rounded-xl border border-rose-200 min-w-[180px]">장점</span>을 찾아보고</div>
+                        <div class="flex flex-wrap justify-center items-center gap-4"><span onclick="reveal(this)" class="reveal-box hidden-content inline-block px-8 py-2 bg-sky-50 text-sky-600 rounded-xl border border-sky-200 min-w-[180px]">나의 특성</span>에 맞는 직업을 탐색해 봅시다.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 4: Activities -->
+            <div id="page4" class="page flex-col items-center justify-center p-8 space-y-12">
+                <h2 class="text-5xl md:text-6xl font-jua text-indigo-800 border-b-[6px] border-indigo-100 pb-4">학습 활동 안내</h2>
+                <div class="grid grid-cols-1 gap-8 w-full max-w-3xl">
+                    <div class="flex items-center bg-white p-8 rounded-[3rem] border-2 border-slate-100 shadow-xl">
+                        <span class="text-3xl mr-8 bg-emerald-500 w-16 h-16 flex items-center justify-center rounded-[1.5rem] font-bold text-white shadow-lg shrink-0">1</span>
+                        <div><p class="text-3xl md:text-4xl font-bold text-slate-800 font-jua mb-2">내가 보는 나</p><p class="text-xl md:text-2xl text-slate-500">나의 장점 3가지 찾아보기</p></div>
+                    </div>
+                    <div class="flex items-center bg-white p-8 rounded-[3rem] border-2 border-slate-100 shadow-xl">
+                        <span class="text-3xl mr-8 bg-rose-500 w-16 h-16 flex items-center justify-center rounded-[1.5rem] font-bold text-white shadow-lg shrink-0">2</span>
+                        <div><p class="text-3xl md:text-4xl font-bold text-slate-800 font-jua mb-2">친구가 보는 나</p><p class="text-xl md:text-2xl text-slate-500">두근두근 장점 릴레이 활동</p></div>
+                    </div>
+                    <div class="flex items-center bg-white p-8 rounded-[3rem] border-2 border-slate-100 shadow-xl">
+                        <span class="text-3xl mr-8 bg-sky-500 w-16 h-16 flex items-center justify-center rounded-[1.5rem] font-bold text-white shadow-lg shrink-0">3</span>
+                        <div><p class="text-3xl md:text-4xl font-bold text-slate-800 font-jua mb-2">특성과 직업</p><p class="text-xl md:text-2xl text-slate-500">나만의 직업 세계 탐색하기</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 5: Warm up -->
+            <div id="page5" class="page flex-col items-center justify-center p-8 space-y-12">
+                <div class="bg-white rounded-[3rem] p-10 md:p-16 shadow-xl border border-slate-100 max-w-4xl text-center space-y-10">
+                    <p class="text-3xl md:text-5xl font-jua text-slate-800 leading-tight">"평소 내가 잘한다고 생각하거나<br><span class="text-indigo-600 underline decoration-indigo-200 decoration-8 underline-offset-8">칭찬받았던 경험</span>이 있나요?"</p>
+                    <div class="flex justify-center gap-6 text-6xl">💭 🌟 🏅</div>
+                </div>
+            </div>
+
+            <!-- Page 6: Activity 1 & Timer -->
+            <div id="page6" class="page flex-col items-center justify-center p-10 space-y-12">
+                <div class="w-full flex items-center justify-center space-x-6 max-w-5xl">
+                    <span class="bg-emerald-600 text-white px-8 py-3 rounded-2xl text-3xl md:text-4xl font-jua shadow-md">활동 1</span>
+                    <h2 class="text-5xl md:text-6xl font-jua text-slate-800 tracking-tight">내가 보는 나</h2>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-10 w-full max-w-6xl items-center flex-1">
+                    <div class="space-y-10 bg-white p-12 rounded-[3.5rem] border-2 border-emerald-100 shadow-2xl">
+                        <h3 class="text-4xl md:text-5xl font-bold text-emerald-800 font-jua leading-[1.3]">
+                            📝 학습지에 나의 장점 <span class="text-emerald-500 underline decoration-8 underline-offset-8">3가지</span>를 적습니다.
+                        </h3>
+                        <button id="timerBtn1" onclick="toggleTimer(1)" class="w-full py-8 bg-emerald-600 text-white rounded-3xl font-jua text-3xl hover:bg-emerald-700 shadow-xl transition-all transform active:scale-95">활동 시작하기</button>
+                    </div>
+                    <div class="relative flex flex-col items-center justify-center py-20 bg-emerald-50 rounded-[4rem] border-4 border-dashed border-emerald-200 shadow-inner">
+                        <span class="absolute top-8 text-2xl font-bold text-emerald-400 font-jua">남은 시간</span>
+                        <div id="timerDisplay1" class="text-[9rem] md:text-[11rem] font-jua text-emerald-600 leading-none">03:00</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 7: Transition -->
+            <div id="page7" class="page flex-col items-center justify-center p-8 space-y-8">
+                <div class="bg-indigo-900 text-white rounded-[3rem] p-12 shadow-2xl max-w-3xl text-center"><p class="text-3xl md:text-4xl font-jua italic leading-relaxed">"친구가 보는 나의 모습은<br>내가 아는 나와 어떻게 다를까요?"</p></div>
+            </div>
+
+            <!-- Page 8: Student List -->
+            <div id="page8" class="page flex-col items-center justify-start p-10 space-y-10">
+                <div class="w-full flex items-center justify-center space-x-6 max-w-5xl">
+                    <span class="bg-rose-600 text-white px-8 py-3 rounded-2xl text-3xl md:text-4xl font-jua shadow-md">활동 2</span>
+                    <h2 class="text-5xl md:text-6xl font-jua text-slate-800 tracking-tight">장점 릴레이 명단</h2>
+                </div>
+
+                <div class="w-full max-w-4xl bg-white p-10 rounded-[3rem] border-2 border-rose-100 shadow-2xl space-y-8">
+                    <div class="space-y-4">
+                        <label class="block text-xl font-bold text-slate-500 ml-2">학생 명단 관리</label>
+                        <textarea id="student-list" class="w-full h-40 p-6 border-2 border-slate-100 rounded-[2rem] text-xl text-slate-600 focus:border-rose-300 outline-none transition-all" placeholder="학생 이름을 쉼표로 구분해 입력하세요.">김도혁, 김소하, 김준성, 김지훈, 김채은, 박지원, 송시온, 유형주, 이보영, 이서율, 이아인, 이연서, 이인교, 이지한, 임지헌, 정우진, 천세준, 허채현</textarea>
+                    </div>
+                    <button onclick="drawManito()" class="w-full py-6 bg-rose-500 text-white font-jua rounded-[2rem] text-3xl hover:bg-rose-600 shadow-xl transform active:scale-95 transition-all">✨ 명단 자동 매칭하기</button>
+                    <p class="text-center text-slate-400 font-medium italic">명단을 확인한 후 다음 페이지에서 활동을 시작합니다.</p>
+                </div>
+            </div>
+
+            <!-- Page 9: Relay Result -->
+            <div id="page9" class="page flex-col items-center justify-start p-6 space-y-6">
+                <div class="w-full flex flex-col md:flex-row justify-between items-center gap-4 max-w-4xl">
+                    <h2 class="text-3xl font-jua text-rose-700">🤝 장점 릴레이 활동</h2>
+                    <div class="flex items-center space-x-4 bg-white px-6 py-2 rounded-2xl border border-rose-200 shadow-sm">
+                        <span id="timerDisplay2" class="text-4xl font-jua text-rose-600 min-w-[120px] text-center">03:00</span>
+                        <button id="timerBtn2" onclick="toggleTimer(2)" class="bg-rose-500 text-white px-5 py-2 rounded-xl font-bold text-sm">시작</button>
+                    </div>
+                </div>
+                <div id="manito-full-result" class="w-full flex-1 bg-rose-50/50 rounded-[2.5rem] p-6 border border-rose-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 overflow-y-auto no-scrollbar max-w-4xl"></div>
+            </div>
+
+            <!-- Page 10: Profiler -->
+            <div id="page10" class="page flex-col items-center justify-center p-8 space-y-12">
+                <div class="text-center space-y-6">
+                    <div class="text-9xl animate-pulse">🕵️‍♂️</div>
+                    <h2 class="text-5xl md:text-7xl font-jua text-indigo-900 leading-tight">장점찾기 프로파일러</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-10 w-full max-w-5xl">
+                    <div class="bg-white p-12 rounded-[3rem] shadow-2xl border-2 border-amber-200">
+                        <h3 class="text-4xl font-bold text-amber-600 font-jua mb-6">📢 게임 방법</h3>
+                        <p class="text-2xl md:text-3xl text-slate-800 leading-relaxed font-bold">친구의 장점을 잘 듣고<br>누군지 맞힙니다.</p>
+                    </div>
+                    <div class="bg-white p-12 rounded-[3rem] shadow-2xl border-2 border-indigo-200">
+                        <h3 class="text-4xl font-bold text-indigo-600 font-jua mb-6">👏 정답 공개</h3>
+                        <p class="text-2xl md:text-3xl text-slate-800 leading-relaxed font-bold">주인공이 밝혀지면 크게 박수치고 포스트잇을 선물합니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 11: Sentence -->
+            <div id="page11" class="page flex-col items-center justify-center p-10 space-y-12">
+                <div class="w-full flex items-center justify-center space-x-6 max-w-5xl">
+                    <span class="bg-sky-600 text-white px-8 py-3 rounded-2xl text-3xl md:text-4xl font-jua shadow-md">활동 3-1</span>
+                    <h2 class="text-5xl md:text-6xl font-jua text-slate-800 tracking-tight">나를 표현하는 문장</h2>
+                </div>
+                
+                <div class="w-full max-w-4xl bg-white p-12 rounded-[4rem] border-2 border-sky-100 shadow-2xl space-y-10 text-center">
+                    <p class="text-2xl md:text-3xl text-slate-500 font-medium">활동 1, 2를 통해 찾은 나의 장점을 모아<br>나를 멋지게 정의해 봅시다.</p>
+                    <div class="p-10 md:p-16 bg-sky-600 text-white rounded-[3rem] shadow-2xl transform hover:scale-[1.02] transition-transform">
+                        <p class="text-4xl md:text-5xl font-jua leading-relaxed">
+                            "나는 <span class="bg-white/20 px-6 py-2 rounded-2xl border-b-8 border-white inline-block min-w-[200px] text-white">_______</span>한<br>사람입니다."
+                        </p>
+                    </div>
+                    <div class="flex justify-center gap-4">
+                        <span class="px-4 py-2 bg-sky-50 text-sky-600 rounded-full font-bold">#성실한</span>
+                        <span class="px-4 py-2 bg-sky-50 text-sky-600 rounded-full font-bold">#배려하는</span>
+                        <span class="px-4 py-2 bg-sky-50 text-sky-600 rounded-full font-bold">#도전하는</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 12: Career Analysis (강화된 버전) -->
+            <div id="page12" class="page flex-col items-center justify-start p-10 space-y-12">
+                <div class="w-full flex items-center justify-center space-x-6 max-w-5xl">
+                    <span class="bg-indigo-600 text-white px-8 py-3 rounded-2xl text-3xl md:text-4xl font-jua shadow-md">활동 3-2</span>
+                    <h2 class="text-5xl md:text-6xl font-jua text-slate-800 tracking-tight">나의 보석 맞춤 직업</h2>
+                </div>
+                
+                <div class="w-full max-w-4xl bg-white p-8 rounded-[3rem] border border-indigo-50 shadow-2xl space-y-6 flex flex-col h-full overflow-hidden">
+                    <!-- 필터 영역 -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-slate-500 ml-2 uppercase tracking-wide">👤 나의 특성</label>
+                            <select id="trait-personality" class="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none focus:border-indigo-400 text-base font-medium transition-all appearance-none cursor-pointer">
+                                <option value="">선택해주세요</option>
+                                <option value="외향적인">활발하고 외향적인</option>
+                                <option value="내향적인">차분하고 내향적인</option>
+                                <option value="논리적인">이성적이고 논리적인</option>
+                                <option value="창의적인">독창적이고 창의적인</option>
+                                <option value="공감적인">따뜻하고 공감적인</option>
+                                <option value="신중한">꼼꼼하고 신중한</option>
+                                <option value="낙천적인">밝고 낙천적인</option>
+                                <option value="열정적인">도전적이고 열정적인</option>
+                            </select>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-slate-500 ml-2 uppercase tracking-wide">💎 나의 장점</label>
+                            <select id="trait-strength" class="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none focus:border-rose-400 text-base font-medium transition-all appearance-none cursor-pointer">
+                                <option value="">선택해주세요</option>
+                                <option value="책임감">끝까지 해내는 책임감</option>
+                                <option value="리더십">앞장서서 이끄는 리더십</option>
+                                <option value="끈기">포기하지 않는 끈기</option>
+                                <option value="배려">타인을 아끼는 배려심</option>
+                                <option value="유연성">빠르게 적응하는 유연함</option>
+                                <option value="정직함">언제나 솔직한 정직함</option>
+                                <option value="협동심">함께 일하는 협동심</option>
+                                <option value="친절함">먼저 다가가는 친절함</option>
+                            </select>
+                        </div>
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-slate-500 ml-2 uppercase tracking-wide">⚡ 나의 강점</label>
+                            <select id="trait-skill" class="w-full p-4 bg-slate-50 border-2 border-slate-100 rounded-2xl outline-none focus:border-amber-400 text-base font-medium transition-all appearance-none cursor-pointer">
+                                <option value="">선택해주세요</option>
+                                <option value="의사소통">말하기와 설득하기</option>
+                                <option value="만들기">창의적인 제작과 설계</option>
+                                <option value="분석">꼼꼼한 계산과 분석</option>
+                                <option value="글쓰기">매끄러운 문장과 기록</option>
+                                <option value="예술">아름다운 표현과 감각</option>
+                                <option value="발표">당당하게 발표하기</option>
+                                <option value="운동">튼튼한 체력과 움직임</option>
+                                <option value="관찰">남다른 관찰과 발견</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button id="recommend-btn" onclick="analyzeCareer()" class="w-full py-5 bg-indigo-600 text-white rounded-[1.5rem] text-2xl font-jua hover:bg-indigo-700 shadow-xl transform active:scale-[0.98] transition-all shrink-0">분석 시작하기 ✨</button>
+
+                    <!-- 결과 표시 영역 -->
+                    <div id="job-result" class="hidden flex-1 overflow-y-auto no-scrollbar pt-4 border-t-2 border-dashed border-indigo-50">
+                        <div class="flex items-center justify-between mb-6 px-2">
+                            <h4 class="text-xl font-jua text-indigo-900">🔍 추천 결과 (상위 5개 직업)</h4>
+                            <span class="text-sm text-slate-400 font-medium">나의 특성과 60% 이상 매칭된 직업들입니다.</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-8" id="job-list">
+                            <!-- JS에서 결과 삽입 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 13: Feedback -->
+            <div id="page13" class="page flex-col items-center justify-center p-8 space-y-12">
+                <h2 class="text-5xl md:text-6xl font-jua text-indigo-900 mb-6">🌈 오늘 수업 어땠나요?</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-5xl">
+                    <div class="bg-white p-12 rounded-[3rem] shadow-xl border-t-[12px] border-rose-400 text-center space-y-6 transform hover:scale-105 transition-transform">
+                        <div class="text-7xl">💡</div><h3 class="text-4xl font-jua text-rose-600 pt-2">알게 된 점</h3>
+                    </div>
+                    <div class="bg-white p-12 rounded-[3rem] shadow-xl border-t-[12px] border-amber-400 text-center space-y-6 transform hover:scale-105 transition-transform">
+                        <div class="text-7xl">🥰</div><h3 class="text-4xl font-jua text-amber-600 pt-2">뿌듯한 점</h3>
+                    </div>
+                    <div class="bg-white p-12 rounded-[3rem] shadow-xl border-t-[12px] border-sky-400 text-center space-y-6 transform hover:scale-105 transition-transform">
+                        <div class="text-7xl">💪</div><h3 class="text-4xl font-jua text-sky-600 pt-2">나의 다짐</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 14: Closing -->
+            <div id="page14" class="page flex-col items-center justify-center p-8 text-center space-y-12">
+                <div class="bg-white p-10 md:p-16 rounded-[4rem] shadow-2xl border max-w-4xl space-y-10">
+                    <div class="text-7xl animate-bounce">🙏</div>
+                    <h2 class="text-4xl md:text-5xl font-jua text-indigo-900 leading-tight">학부모 공개 수업에 와주신<br>학부모님들께 감사드립니다.</h2>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Bar -->
+        <div id="nav-bar" class="bg-slate-50 p-5 flex justify-between items-center border-t border-slate-200 px-6 md:px-10">
+            <button id="prevBtn" onclick="changePage(-1)" class="px-6 py-3 bg-slate-200 text-slate-600 rounded-2xl font-bold hover:bg-slate-300 disabled:opacity-30 transition-colors" disabled>이전</button>
+            <div id="page-indicator" class="text-indigo-900 font-bold text-lg tracking-widest font-mono">01 / 14</div>
+            <button id="nextBtn" onclick="changePage(1)" class="px-8 py-3 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 shadow-md transition-all active:scale-95">다음</button>
+        </div>
+    </div>
+
+    <!-- Logic Script -->
+    <script type="text/javascript">
+        let currentPage = 1;
+        const totalPages = 14;
+        const pageTitles = ["환영합니다", "실시간 장점 월드컵", "학습 문제", "학습 안내", "생각 열기", "활동 1", "장점 릴레이", "명단 설정", "활동 2", "프로파일러", "활동 3-1", "활동 3-2", "소감", "감사"];
+
+        const balanceQuestions = [
+            { id: 1, a: { name: "폭풍 친화력", type: "social" }, b: { name: "깊은 경청력", type: "empathy" } },
+            { id: 2, a: { name: "반짝이는 창의성", type: "creative" }, b: { name: "철저한 계획성", type: "logic" } },
+            { id: 3, a: { name: "뜨거운 열정", type: "action" }, b: { name: "차분한 침착함", type: "logic" } },
+            { id: 4, a: { name: "따뜻한 공감능력", type: "empathy" }, b: { name: "예리한 논리력", type: "logic" } },
+            { id: 5, a: { name: "유머 감각", type: "social" }, b: { name: "우직한 성실함", type: "action" } }
+        ];
+
+        let currentRound = 0;
+        let isSyncing = false;
+        let unsubscribe = null;
+        let hasVotedInThisRound = false;
+        let myPath = []; 
+
+        window.changePage = function(step) {
+            document.getElementById(`page${currentPage}`).classList.remove('active');
+            currentPage += step;
+            if (currentPage < 1) currentPage = 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+            window.currentPage = currentPage;
+
+            document.getElementById(`page${currentPage}`).classList.add('active');
+            document.getElementById('current-title').innerText = pageTitles[currentPage - 1];
+            document.getElementById('page-indicator').innerText = `${currentPage.toString().padStart(2, '0')} / ${totalPages}`;
+            document.getElementById('prevBtn').disabled = (currentPage === 1);
+            
+            if (currentPage === 2) {
+                if (currentRound < balanceQuestions.length) renderRound();
+                window.startRealtimeSync();
+            } else if (unsubscribe) {
+                unsubscribe();
+                unsubscribe = null;
+                isSyncing = false;
+            }
+        };
+
+        window.startRealtimeSync = async function() {
+            if (isSyncing || !window.db || !window.user) return;
+            isSyncing = true;
+            const { doc, onSnapshot, getDoc, setDoc } = window.firestore;
+            const statsDocRef = doc(window.db, 'artifacts', window.appId, 'public', 'data', 'worldcup', 'stats');
+            
+            try {
+                const snap = await getDoc(statsDocRef);
+                if (!snap.exists()) {
+                    const initialData = {};
+                    balanceQuestions.forEach(q => {
+                        initialData[q.a.name] = 0;
+                        initialData[q.b.name] = 0;
+                    });
+                    await setDoc(statsDocRef, initialData);
+                }
+            } catch (e) { console.error("Init Error", e); }
+
+            unsubscribe = onSnapshot(statsDocRef, (docSnap) => {
+                if (docSnap.exists()) updateResultUI(docSnap.data());
+            }, (err) => { console.error("Snapshot Error", err); isSyncing = false; });
+        };
+
+        window.submitVote = async function(choice) {
+            if (hasVotedInThisRound || !window.user) return;
+            const { doc, updateDoc, increment } = window.firestore;
+            const q = balanceQuestions[currentRound];
+            const selected = choice === 'A' ? q.a : q.b;
+            myPath.push(selected);
+            const statsDocRef = doc(window.db, 'artifacts', window.appId, 'public', 'data', 'worldcup', 'stats');
+            
+            try {
+                await updateDoc(statsDocRef, { [selected.name]: increment(1) });
+                hasVotedInThisRound = true;
+                document.getElementById('question-screen').classList.add('hidden');
+                document.getElementById('live-result-screen').classList.remove('hidden');
+            } catch (err) { console.error("Vote Error", err); }
+        };
+
+        function updateResultUI(data) {
+            if (currentRound >= balanceQuestions.length) return;
+            const q = balanceQuestions[currentRound];
+            const valA = data[q.a.name] || 0;
+            const valB = data[q.b.name] || 0;
+            const total = valA + valB || 1;
+            const perA = Math.round((valA/total)*100);
+            document.getElementById('label-a').innerText = q.a.name;
+            document.getElementById('label-b').innerText = q.b.name;
+            document.getElementById('percent-a').innerText = perA + "%";
+            document.getElementById('percent-b').innerText = (100 - perA) + "%";
+            document.getElementById('bar-a').style.width = perA + "%";
+            document.getElementById('bar-b').style.width = (100 - perA) + "%";
+            document.getElementById('bar-a').innerText = valA + "명";
+            document.getElementById('bar-b').innerText = valB + "명";
+        }
+
+        window.nextRound = function() {
+            currentRound++;
+            hasVotedInThisRound = false;
+            document.getElementById('live-result-screen').classList.add('hidden');
+            if (currentRound < balanceQuestions.length) {
+                document.getElementById('question-screen').classList.remove('hidden');
+                renderRound();
+            } else { showFinalResult(); }
+        };
+
+        function renderRound() {
+            const q = balanceQuestions[currentRound];
+            document.getElementById('option-a-title').innerText = q.a.name;
+            document.getElementById('option-b-title').innerText = q.b.name;
+            document.getElementById('progress').style.width = `${(currentRound / balanceQuestions.length) * 100}%`;
+            document.getElementById('game-subtitle').innerText = `질문 ${currentRound + 1} / ${balanceQuestions.length}`;
+        }
+
+        const gemResults = {
+            social: { name: "황금빛 토파즈", color: "text-amber-400", icon: "🟡", desc: "당신은 주변을 밝게 비추는 태양 같은 존재입니다." },
+            empathy: { name: "분홍빛 루비", color: "text-rose-500", icon: "🔴", desc: "타인의 마음을 어루만지는 따뜻한 사랑의 보석입니다." },
+            creative: { name: "보랏빛 아메지스트", color: "text-purple-500", icon: "🟣", desc: "누구도 생각지 못한 길을 찾아내는 지혜의 보석입니다." },
+            logic: { name: "푸른빛 사파이어", color: "text-blue-600", icon: "🔵", desc: "정확하고 깨끗한 판단력을 가진 이성의 보석입니다." },
+            action: { name: "초록빛 에메랄드", color: "text-emerald-500", icon: "🟢", desc: "지치지 않는 생명력과 실천력을 가진 행동의 보석입니다." }
+        };
+
+        function showFinalResult() {
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('final-summary-screen').classList.remove('hidden');
+            const counts = {};
+            myPath.forEach(p => counts[p.type] = (counts[p.type] || 0) + 1);
+            const topType = Object.keys(counts).reduce((a, b) => (counts[a] || 0) > (counts[b] || 0) ? a : b, 'social');
+            const res = gemResults[topType];
+            document.getElementById('gem-icon').innerText = res.icon;
+            document.getElementById('gem-name').innerText = res.name;
+            document.getElementById('gem-name').className = `text-4xl md:text-6xl font-jua ${res.color}`;
+            document.getElementById('gem-desc').innerText = res.desc;
+            const tagsContainer = document.getElementById('my-selections');
+            tagsContainer.innerHTML = '';
+            myPath.forEach(p => {
+                const span = document.createElement('span');
+                span.className = "px-3 py-1.5 bg-white border text-slate-600 rounded-full text-sm font-bold";
+                span.innerText = "#" + p.name;
+                tagsContainer.appendChild(span);
+            });
+        }
+
+        window.resetBalanceGame = () => {
+            currentRound = 0; myPath = []; hasVotedInThisRound = false;
+            document.getElementById('final-summary-screen').classList.add('hidden');
+            document.getElementById('question-screen').classList.remove('hidden');
+            renderRound();
+        };
+
+        window.reveal = (el) => el.classList.remove('hidden-content');
+        const timers = { 1: { t: 180, i: null }, 2: { t: 180, i: null } };
+        window.toggleTimer = (id) => {
+            const t = timers[id];
+            const btn = document.getElementById(`timerBtn${id}`);
+            const disp = document.getElementById(`timerDisplay${id}`);
+            if (t.i) { clearInterval(t.i); t.i = null; btn.innerText = (id === 1 ? "활동 시작하기" : "시작"); }
+            else {
+                t.i = setInterval(() => {
+                    t.t--;
+                    let m = Math.floor(t.t/60), s = t.t%60;
+                    disp.innerText = `${m}:${s.toString().padStart(2, '0')}`;
+                    if(t.t <= 0) { clearInterval(t.i); t.i = null; btn.innerText = "완료"; }
+                }, 1000);
+                btn.innerText = "중지";
+            }
+        };
+
+        window.drawManito = () => {
+            const s = document.getElementById('student-list').value.split(',').map(x=>x.trim()).filter(x=>x);
+            const res = document.getElementById('manito-full-result');
+            res.innerHTML = '';
+            [...s].sort(()=>Math.random()-0.5).forEach((n, i, arr) => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-xl shadow-sm border flex justify-between";
+                card.innerHTML = `<b>${n}</b> <span>➡️</span> <b class="text-indigo-600">${arr[(i+1)%arr.length]}</b>`;
+                res.appendChild(card);
+            });
+        };
+
+        // 강화된 직업 추천 데이터베이스
+        const extendedCareerData = [
+            { name: "IT 프로그래머", tags: ["논리적인", "책임감", "분석", "신중한"], icon: "💻", desc: "논리적 사고로 복잡한 문제를 해결하고 시스템을 구축합니다." },
+            { name: "뉴스 앵커", tags: ["외향적인", "리더십", "의사소통", "발표", "열정적인"], icon: "🎤", desc: "정확한 정보를 전달하며 대중과 소통하는 목소리가 됩니다." },
+            { name: "동화 작가", tags: ["창의적인", "끈기", "글쓰기", "신중한"], icon: "📖", desc: "풍부한 상상력으로 세상에 없던 이야기를 기록합니다." },
+            { name: "심리 상담사", tags: ["공감적인", "배려", "의사소통", "친절함"], icon: "🧘", desc: "마음의 상처를 치유하고 건강한 삶을 살도록 돕습니다." },
+            { name: "패션 디자이너", tags: ["창의적인", "유연성", "예술", "관찰"], icon: "🎨", desc: "아름다움을 설계하고 트렌드를 이끄는 예술적 도전자입니다." },
+            { name: "과학 수사관", tags: ["신중한", "정직함", "분석", "관찰"], icon: "🔍", desc: "작은 단서 하나도 놓치지 않고 진실을 밝혀내는 전문가입니다." },
+            { name: "유치원 교사", tags: ["낙천적인", "친절함", "배려", "관찰", "공감적인"], icon: "🧸", desc: "아이들의 꿈을 키우고 따뜻한 사랑으로 성장시킵니다." },
+            { name: "로봇 공학자", tags: ["열정적인", "만들기", "창의적인", "논리적인"], icon: "🤖", desc: "미래 기술을 현실로 만드는 혁신적인 설계자입니다." },
+            { name: "스포츠 코치", tags: ["열정적인", "리더십", "운동", "책임감"], icon: "🏆", desc: "팀의 목표를 위해 훈련시키고 잠재력을 끌어냅니다." },
+            { name: "건축가", tags: ["신중한", "만들기", "예술", "창의적인"], icon: "🏗️", desc: "안전하고 아름다운 공간을 설계하여 삶을 디자인합니다." },
+            { name: "마케팅 기획자", tags: ["외향적인", "의사소통", "관찰", "창의적인"], icon: "📈", desc: "소비자의 마음을 읽고 제품의 가치를 널리 알립니다." },
+            { name: "외교관", tags: ["논리적인", "의사소통", "유연성", "리더십"], icon: "🌍", desc: "국가 간의 가교 역할을 하며 세계 평화에 기여합니다." },
+            { name: "요리사(셰프)", tags: ["열정적인", "예술", "만들기", "끈기"], icon: "👨‍🍳", desc: "맛의 조화를 찾아내어 사람들에게 행복을 선사합니다." },
+            { name: "사회복지사", tags: ["배려", "공감적인", "친절함", "정직함"], icon: "🤝", desc: "도움이 필요한 곳에 먼저 손을 내미는 수호자입니다." },
+            { name: "데이터 분석가", tags: ["분석", "논리적인", "신중한", "책임감"], icon: "📊", desc: "방대한 숫자 속에서 의미 있는 가치를 발견합니다." }
+        ];
+
+        window.analyzeCareer = () => {
+            const personality = document.getElementById('trait-personality').value;
+            const strength = document.getElementById('trait-strength').value;
+            const skill = document.getElementById('trait-skill').value;
+            
+            if (!personality || !strength || !skill) return;
+            
+            const btn = document.getElementById('recommend-btn');
+            btn.innerText = "나의 특성을 분석하고 있습니다... ✨";
+            btn.disabled = true;
+
+            setTimeout(() => {
+                const userTraits = [personality, strength, skill];
+                const jobListContainer = document.getElementById('job-list');
+                const resultArea = document.getElementById('job-result');
+                jobListContainer.innerHTML = '';
+                
+                // 매칭 점수 계산
+                const scoredJobs = extendedCareerData.map(job => {
+                    let score = 0;
+                    userTraits.forEach(ut => {
+                        if (job.tags.some(tag => ut.includes(tag) || tag.includes(ut))) {
+                            score += 33.3; // 만점 약 100점
+                        }
+                    });
+                    return { ...job, score: Math.round(score) };
+                })
+                .filter(job => job.score >= 30) // 최소 매칭 기준
+                .sort((a, b) => b.score - a.score) // 점수 높은 순 정렬
+                .slice(0, 5); // 상위 5개만 추출
+
+                scoredJobs.forEach(job => {
+                    const card = document.createElement('div');
+                    card.className = "bg-white p-5 rounded-[2rem] border-2 border-slate-50 shadow-sm flex flex-col space-y-4 hover:border-indigo-100 transition-all transform hover:-translate-y-1";
+                    
+                    // 점수에 따른 색상 지정
+                    const colorClass = job.score >= 80 ? 'bg-rose-500' : (job.score >= 60 ? 'bg-amber-500' : 'bg-slate-400');
+                    
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start">
+                            <span class="text-4xl">${job.icon}</span>
+                            <div class="${colorClass} text-white text-[10px] px-2 py-0.5 rounded-full font-black tracking-tighter">FIT ${job.score}%</div>
+                        </div>
+                        <div class="space-y-1">
+                            <h3 class="text-xl font-jua text-indigo-900">${job.name}</h3>
+                            <p class="text-xs text-slate-500 leading-relaxed h-10 overflow-hidden">${job.desc}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1">
+                            ${job.tags.slice(0, 3).map(t => `<span class="text-[9px] bg-slate-50 text-slate-400 px-2 py-0.5 rounded-md border">#${t}</span>`).join('')}
+                        </div>
+                    `;
+                    jobListContainer.appendChild(card);
+                });
+
+                resultArea.classList.remove('hidden');
+                resultArea.scrollIntoView({ behavior: 'smooth' });
+                btn.innerText = "분석 완료! 다시 분석하기 ✨"; 
+                btn.disabled = false;
+            }, 1000);
+        };
+    </script>
+</body>
+</html>
